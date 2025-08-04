@@ -1,8 +1,10 @@
 import Elysia from "elysia";
-import { Property, TProperties, TProperty } from "../models/Property";
+import { IProperties, IProperty, Property, TProperties, TProperty } from "../models/Property";
 import { ErrorResponse, SuccessResponse, TResponse } from "../shcemas/_helpers";
 import { CacheProvider } from "../providers/cache.provider";
 import { useProperty } from "../hooks/useProperty";
+import { getProgram } from "../lib/Contract";
+import { useProperties } from "../hooks/useProperties";
 
 export const PropertyRoutes = new Elysia({
 	name: "PropertyRoutes",
@@ -60,12 +62,36 @@ export const PropertyRoutes = new Elysia({
 			body: TProperties,
 		},
 	)
-	.get("/user/:pubkey", async ({ params: { pubkey } }) => {
-		return SuccessResponse(
-			(
-				await Property.find({
-					pubkey,
-				})
-			).map((p) => p.toJSON()),
-		);
+	.get("/user/:pubkey", async ({ params: { pubkey } , userPropertiesCache}) => {
+
+		const cachedProperties = userPropertiesCache.get(pubkey);
+		if (cachedProperties) return SuccessResponse(cachedProperties);
+
+		const program = getProgram();
+
+		// Convert propertyNumber to little-endian bytes for memcmp filter
+
+		const paymentRecords = await program.account.paymentRecord.all([
+			{
+				memcmp: {
+					offset: 8 + 4, // skip 8-byte discriminator + 4 bytes for property_id (u32)
+					bytes: pubkey,
+				},
+			},
+		]);
+
+		const properties = await useProperties();
+
+		if (!properties)
+			return ErrorResponse({ message: "Failed to find properties" });
+
+		const result : IProperty[] = paymentRecords
+			.map(({ account }) => properties.find((p) => p.number === account.propertyId))
+			.filter((property): property is IProperty => property !== undefined);
+
+
+		userPropertiesCache.set(pubkey, result);
+		
+
+		return SuccessResponse(result);
 	});
