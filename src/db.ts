@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { connect } from "mongoose";
 import { MONGODB_URI } from "./config";
 
-export const db = await mongoose.connect(MONGODB_URI);
+export const db = await connect(MONGODB_URI);

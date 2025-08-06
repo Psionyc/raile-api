@@ -1,9 +1,14 @@
 import Elysia from "elysia";
-import { IProperties, IProperty, Property, TProperties, TProperty } from "../models/Property";
+import {
+	type IProperty,
+	Property,
+	TProperties,
+	TProperty,
+} from "../models/Property";
 import { ErrorResponse, SuccessResponse, TResponse } from "../shcemas/_helpers";
 import { CacheProvider } from "../providers/cache.provider";
 import { useProperty } from "../hooks/useProperty";
-import { getProgram } from "../lib/Contract";
+import { contractProgram } from "../lib/Contract";
 import { useProperties } from "../hooks/useProperties";
 
 export const PropertyRoutes = new Elysia({
@@ -62,16 +67,13 @@ export const PropertyRoutes = new Elysia({
 			body: TProperties,
 		},
 	)
-	.get("/user/:pubkey", async ({ params: { pubkey } , userPropertiesCache}) => {
-
-		const cachedProperties = userPropertiesCache.get(pubkey);
-		if (cachedProperties) return SuccessResponse(cachedProperties);
-
-		const program = getProgram();
+	.get("/user/:pubkey", async ({ params: { pubkey }, userPropertiesCache }) => {
+		// const cachedProperties = userPropertiesCache.get(pubkey);
+		// if (cachedProperties) return SuccessResponse(cachedProperties);
 
 		// Convert propertyNumber to little-endian bytes for memcmp filter
 
-		const paymentRecords = await program.account.paymentRecord.all([
+		const paymentRecords = await contractProgram.account.paymentRecord.all([
 			{
 				memcmp: {
 					offset: 8 + 4, // skip 8-byte discriminator + 4 bytes for property_id (u32)
@@ -85,13 +87,13 @@ export const PropertyRoutes = new Elysia({
 		if (!properties)
 			return ErrorResponse({ message: "Failed to find properties" });
 
-		const result : IProperty[] = paymentRecords
-			.map(({ account }) => properties.find((p) => p.number === account.propertyId))
-			.filter((property): property is IProperty => property !== undefined);
+		const result: IProperty[] = paymentRecords
+			.map(({ account }) =>
+				properties.find((p) => p.number === account.propertyId),
+			)
+			.filter((p) => p !== undefined && p !== null);
 
-
-		userPropertiesCache.set(pubkey, result);
-		
+		// userPropertiesCache.set(pubkey, result);
 
 		return SuccessResponse(result);
 	});

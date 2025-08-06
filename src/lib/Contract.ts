@@ -1,8 +1,15 @@
-import { AnchorProvider, Program, Wallet, web3 } from "@coral-xyz/anchor";
+import {
+	Program,
+	Wallet,
+	workspace,
+	web3,
+	AnchorProvider,
+} from "@coral-xyz/anchor";
+
 import { Connection, clusterApiUrl } from "@solana/web3.js";
 import type { Contract } from "../assets/idl";
 import IDL from "../assets/idl.json";
-import { IProperty } from "../models/Property";
+import type { IProperty } from "../models/Property";
 
 // Program ID from the IDL
 export const PROGRAM_ID = "DEkbn1h5NNosc79LRySD8uxPGnQ8qg7YKnS79fmgJeAQ";
@@ -11,6 +18,7 @@ export const PROGRAM_ID = "DEkbn1h5NNosc79LRySD8uxPGnQ8qg7YKnS79fmgJeAQ";
 export const connection = new Connection(clusterApiUrl("devnet"));
 
 // Create a dummy wallet for the provider
+
 const dummyWallet = new Wallet(web3.Keypair.generate());
 
 // Create a default provider
@@ -21,9 +29,7 @@ export const defaultProvider: AnchorProvider = new AnchorProvider(
 );
 
 // Helper function to get the program instance
-export const getProgram = (provider?: AnchorProvider): Program<Contract> => {
-	return new Program(IDL, provider || defaultProvider) as Program<Contract>;
-};
+export const contractProgram = new Program<Contract>(IDL, defaultProvider);
 
 export type PaymentRecord = {
 	propertyId: number | string;

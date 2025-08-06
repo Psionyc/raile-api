@@ -14,9 +14,10 @@
     "@solana/web3.js": "^1.98.4",
     "bs58": "^6.0.0",
     "elysia": "latest",
+    "esbuild-register": "^3.6.0",
     "logixlysia": "^5.0.0",
     "lru-cache": "^11.1.0",
-    "mongoose": "^8.15.1",
+    "mongoose": "^8.17.0",
     "openai": "^5.3.0",
     "pino": "^9.7.0",
     "ts-pattern": "^5.7.1"

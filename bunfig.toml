@@ -1,0 +1,2 @@
+[alias]
+"@coral-xyz/anchor" = "@coral-xyz/anchor/dist/cjs/index.js"

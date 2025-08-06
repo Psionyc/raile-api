@@ -12,7 +12,7 @@ export const propertiesCache = new LRUCache<"all", IProperty[]>({
 
 export const userPropertiesCache = new LRUCache<Pubkey, IProperty[]>({
 	max: 1000,
-	ttl: 60 * 60 * 60,
+	ttl: 60 * 60 * 0.5,
 });
 
 export const propertyCache = new LRUCache<string, IProperty>({
@@ -27,7 +27,7 @@ export const priceCache = new LRUCache<string, number>({
 
 export const onchainTransactionCache = new LRUCache<Pubkey, PaymentRecord[]>({
 	max: 1000,
-	ttl: 1000 * 60 * 60,
+	ttl: 1000 * 60 * 0.5,
 });
 
 export const CacheProvider = new Elysia({ name: "CacheProvider" }).decorate({

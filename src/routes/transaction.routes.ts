@@ -8,7 +8,7 @@ import {
 } from "../models/Transaction";
 import { ErrorResponse, SuccessResponse, TResponse } from "../shcemas/_helpers";
 import { useProperty } from "../hooks/useProperty";
-import { connection, getProgram } from "../lib/Contract";
+import { connection, contractProgram } from "../lib/Contract";
 import { BN } from "@coral-xyz/anchor";
 import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { useProperties } from "../hooks/useProperties";
@@ -58,7 +58,7 @@ export const TransactionRoutes = new Elysia({
 	)
 	.post(
 		"/tx/:propertyId",
-		async ({ body, params, onchainTransactionCache }) => {
+		async ({ body, params, onchainTransactionCache, userPropertiesCache }) => {
 			const property = await useProperty(params.propertyId);
 
 			if (property == null) {
@@ -67,9 +67,7 @@ export const TransactionRoutes = new Elysia({
 				});
 			}
 
-			const program = getProgram();
-
-			const tx = await program.methods
+			const tx = await contractProgram.methods
 				.fundProperty(
 					new BN(property.number),
 					new BN(body.amount * LAMPORTS_PER_SOL),
@@ -86,6 +84,8 @@ export const TransactionRoutes = new Elysia({
 				.toString("base64");
 
 			onchainTransactionCache.delete(body.pubkey);
+			userPropertiesCache.delete(body.pubkey);
+
 			return SuccessResponse(serializedTx);
 		},
 		{
@@ -97,11 +97,9 @@ export const TransactionRoutes = new Elysia({
 		},
 	)
 	.get("/txs/all", async () => {
-		const program = getProgram();
-
 		// Convert propertyNumber to little-endian bytes for memcmp filter
 
-		const paymentRecords = await program.account.paymentRecord.all();
+		const paymentRecords = await contractProgram.account.paymentRecord.all();
 
 		const result = paymentRecords.map(({ publicKey, account }) => ({
 			publicKey: publicKey.toBase58(),
@@ -116,12 +114,10 @@ export const TransactionRoutes = new Elysia({
 	.get(
 		"/txs/property/:pid",
 		async ({ params: { pid } }) => {
-			const program = getProgram();
-
 			// Convert propertyNumber to little-endian bytes for memcmp filter
 			const propertyIdBytes = toLittleEndianBytes(pid, 4);
 
-			const paymentRecords = await program.account.paymentRecord.all([
+			const paymentRecords = await contractProgram.account.paymentRecord.all([
 				{
 					memcmp: {
 						offset: 8, // skip the 8-byte Anchor discriminator
@@ -149,14 +145,12 @@ export const TransactionRoutes = new Elysia({
 	.get(
 		"/txs/user/:pubkey",
 		async ({ params: { pubkey }, onchainTransactionCache }) => {
-			const cachedTransactions = onchainTransactionCache.get(pubkey);
-			if (cachedTransactions) return SuccessResponse(cachedTransactions);
-
-			const program = getProgram();
+			// const cachedTransactions = onchainTransactionCache.get(pubkey);
+			// if (cachedTransactions) return SuccessResponse(cachedTransactions);
 
 			// Convert propertyNumber to little-endian bytes for memcmp filter
 
-			const paymentRecords = await program.account.paymentRecord.all([
+			const paymentRecords = await contractProgram.account.paymentRecord.all([
 				{
 					memcmp: {
 						offset: 8 + 4, // skip 8-byte discriminator + 4 bytes for property_id (u32)
@@ -170,16 +164,20 @@ export const TransactionRoutes = new Elysia({
 			if (!properties)
 				return ErrorResponse({ message: "Failed to find properties" });
 
-			const result = paymentRecords.map(({ publicKey, account }) => ({
-				publicKey: publicKey.toBase58(),
-				payer: account.payer.toBase58(),
-				amount: Number(account.amount),
-				withdrawn: account.withdrawn,
-				propertyId: account.propertyId,
-				property: properties.find((p) => p.number === account.propertyId),
-			}));
+			console.log(properties);
+			console.log(paymentRecords);
 
-			onchainTransactionCache.set(pubkey, result);
+			const result = paymentRecords
+				.map(({ publicKey, account }) => ({
+					publicKey: publicKey.toBase58(),
+					payer: account.payer.toBase58(),
+					amount: Number(account.amount),
+					withdrawn: account.withdrawn,
+					propertyId: account.propertyId,
+					property: properties.find((p) => p.number === account.propertyId),
+				}))
+				.filter((t) => t.property !== null && t.property !== undefined);
+			// onchainTransactionCache.set(pubkey, result);
 
 			return SuccessResponse(result);
 		},
